@@ -215,7 +215,7 @@
       font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; margin-bottom: 6px;
     }
     .p-img {
-      width: 100%; height: 92px; object-fit: contain; border-radius: 12px; background: #ffffff; margin-bottom: 8px;
+      width: 100%; height: 96px; object-fit: contain; border-radius: 12px; background: #ffffff; margin-bottom: 8px;
     }
     .p-name { font-size: 13px; font-weight: 800; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .p-meta { font-size: 10px; color: var(--text-muted); margin-bottom: 8px; }
@@ -557,7 +557,7 @@
 
     <!-- PRODUCT TAB -->
     <section id="tab-product" class="tab-page">
-      <div class="section-head"><div class="section-title">All KTM Bike Packages (01 – 08)</div></div>
+      <div class="section-head"><div class="section-title">All KTM Bike Packages (00 – 08)</div></div>
       <div class="product-grid" id="all-product-grid"></div>
     </section>
 
@@ -704,18 +704,18 @@
 
       <div class="form-label">Select Deposit Amount</div>
       <div class="amt-grid">
+        <div class="amt-chip" onclick="setDepAmt(500, this)">৳500</div>
         <div class="amt-chip" onclick="setDepAmt(600, this)">৳600</div>
         <div class="amt-chip" onclick="setDepAmt(1200, this)">৳1200</div>
         <div class="amt-chip" onclick="setDepAmt(3000, this)">৳3K</div>
         <div class="amt-chip" onclick="setDepAmt(6000, this)">৳6K</div>
         <div class="amt-chip" onclick="setDepAmt(14000, this)">৳14K</div>
-        <div class="amt-chip" onclick="setDepAmt(22000, this)">৳22K</div>
       </div>
 
       <form onsubmit="submitDeposit(event)">
         <div class="form-group">
           <label class="form-label">Amount (BDT ৳)</label>
-          <input type="number" id="dep-amount" class="form-input" placeholder="Enter amount (min 600)" min="600" required />
+          <input type="number" id="dep-amount" class="form-input" placeholder="Enter amount (min 500)" min="500" required />
         </div>
         <div class="form-group">
           <label class="form-label">Transaction ID (TrxID)</label>
@@ -820,17 +820,18 @@
     const ADMIN_PASS = 'Robiul11554';
     const DAY_MS = 24 * 60 * 60 * 1000;
     const FB_DB_URL = 'https://ktm-bike-94fcd-default-rtdb.firebaseio.com/ktm_db_v3.json';
-    const BIKE_IMG = 'ktm-bike.jpg';
+    const FALLBACK_IMG = 'ktm-bike.jpg';
 
     const KTM_PRODUCTS = [
-      { id: 1, pkg: 'Package 01', name: 'KTM Duke 125 Starter', days: 30, price: 600, daily: 60, img: BIKE_IMG },
-      { id: 2, pkg: 'Package 02', name: 'KTM Duke 200 Edition', days: 45, price: 1200, daily: 125, img: BIKE_IMG },
-      { id: 3, pkg: 'Package 03', name: 'KTM RC 200 Sport', days: 70, price: 3000, daily: 333, img: BIKE_IMG },
-      { id: 4, pkg: 'Package 04', name: 'KTM Duke 250 Pro', days: 80, price: 6000, daily: 651, img: BIKE_IMG },
-      { id: 5, pkg: 'Package 05', name: 'KTM RC 390 Track', days: 90, price: 14000, daily: 1500, img: BIKE_IMG },
-      { id: 6, pkg: 'Package 06', name: 'KTM 390 Adventure', days: 90, price: 18000, daily: 1800, img: BIKE_IMG },
-      { id: 7, pkg: 'Package 07', name: 'KTM 790 Duke Beast', days: 90, price: 22000, daily: 2400, img: BIKE_IMG },
-      { id: 8, pkg: 'Package 08', name: 'KTM 1290 Super Duke', days: 90, price: 29000, daily: 3700, img: BIKE_IMG }
+      { id: 0, pkg: 'Package 00', name: 'KTM Duke Starter Mini', days: 30, price: 500, daily: 35, img: 'bike-500.jpg' },
+      { id: 1, pkg: 'Package 01', name: 'KTM Duke 125 Starter', days: 30, price: 600, daily: 60, img: 'bike-1.jpg' },
+      { id: 2, pkg: 'Package 02', name: 'KTM Duke 200 Edition', days: 45, price: 1200, daily: 125, img: 'bike-2.jpg' },
+      { id: 3, pkg: 'Package 03', name: 'KTM RC 200 Sport', days: 70, price: 3000, daily: 333, img: 'bike-3.jpg' },
+      { id: 4, pkg: 'Package 04', name: 'KTM Duke 250 Pro', days: 80, price: 6000, daily: 651, img: 'bike-4.jpg' },
+      { id: 5, pkg: 'Package 05', name: 'KTM RC 390 Track', days: 90, price: 14000, daily: 1500, img: 'bike-5.jpg' },
+      { id: 6, pkg: 'Package 06', name: 'KTM 390 Adventure', days: 90, price: 18000, daily: 1800, img: 'bike-6.jpg' },
+      { id: 7, pkg: 'Package 07', name: 'KTM 790 Duke Beast', days: 90, price: 22000, daily: 2400, img: 'bike-7.jpg' },
+      { id: 8, pkg: 'Package 08', name: 'KTM 1290 Super Duke', days: 90, price: 29000, daily: 3700, img: 'bike-8.jpg' }
     ];
 
     const DEFAULT_DB = {
@@ -1121,7 +1122,7 @@
       const makeCard = (p) => `
         <div class="p-card">
           <span class="p-pkg-tag">${p.pkg}</span>
-          <img class="p-img" src="${p.img}" alt="${p.name}" onerror="this.src='https://placehold.co/320x200/ffffff/ff5500?text=KTM+DUKE'" />
+          <img class="p-img" src="${p.img}" alt="${p.name}" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${FALLBACK_IMG}';}else{this.style.display='none';}" />
           <div class="p-name">${p.name}</div>
           <div class="p-meta">${p.days} Days Service Package</div>
           <div class="p-bottom">
@@ -1197,7 +1198,7 @@
     async function submitDeposit(e) {
       e.preventDefault();
       const amt = Number(document.getElementById('dep-amount').value);
-      if (amt < 600) return showToast('Minimum deposit is ৳600!');
+      if (amt < 500) return showToast('Minimum deposit is ৳500!');
       const trx = document.getElementById('dep-trx').value.trim();
       await syncFromFirebase();
       const db = getDB();
