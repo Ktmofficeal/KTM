@@ -103,6 +103,7 @@
       color: #fff; font-size: 15px; font-weight: 800; cursor: pointer;
       box-shadow: 0 8px 18px rgba(200,27,27,0.25);
     }
+    .btn-main:disabled { opacity: 0.6; cursor: not-allowed; }
     .auth-form { display: none; }
     .auth-form.active { display: block; }
 
@@ -324,6 +325,19 @@
       background: linear-gradient(135deg, #0f766e 0%, #115e59 100%); color: #fff;
       border-radius: 20px; padding: 18px; margin-bottom: 14px;
     }
+    .wd-rule-box {
+      background: #fff8eb; border: 1.5px solid #f59e0b; border-radius: 14px;
+      padding: 11px 13px; margin-bottom: 12px; font-size: 12px; color: #7c2d12; font-weight: 700;
+    }
+    .wd-rule-box.closed {
+      background: #fef2f2; border-color: #dc2626; color: #991b1b;
+    }
+    .wd-calc-box {
+      background: #fff; border: 1px solid var(--border-soft); border-radius: 14px;
+      padding: 11px 13px; margin-bottom: 12px; font-size: 12px;
+    }
+    .wd-calc-row { display: flex; justify-content: space-between; margin-bottom: 5px; color: #374151; }
+    .wd-calc-row:last-child { margin-bottom: 0; font-weight: 900; color: var(--brand-red); border-top: 1px dashed #e5e7eb; padding-top: 6px; }
     .amt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .amt-chip {
       padding: 10px 6px; border: 1.5px solid #e5e7eb; border-radius: 12px; background: #fff;
@@ -373,7 +387,7 @@
     .toast {
       position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
       background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px;
-      font-size: 12px; font-weight: 600; z-index: 99999; display: none;
+      font-size: 12px; font-weight: 600; z-index: 99999; display: none; max-width: 92vw; text-align: center;
     }
     .toast.show { display: block; }
   </style>
@@ -742,18 +756,22 @@
         <div style="font-size:28px; font-weight:900; margin:4px 0;" id="wd-cash-bal">৳0.00</div>
       </div>
 
+      <div class="wd-rule-box" id="wd-time-banner">
+        ⏰ উত্তোলন সকাল ১০টা থেকে রাত ১০টা পর্যন্ত করা যাবে। (Charge: 10%)
+      </div>
+
       <div class="method-row">
         <div class="m-card active nagad" id="wd-m-nagad" onclick="selectWdMethod('Nagad')">Nagad</div>
         <div class="m-card" id="wd-m-bkash" onclick="selectWdMethod('bKash')">bKash</div>
       </div>
 
       <div class="amt-grid">
-        <div class="amt-chip" onclick="document.getElementById('wd-amount').value=250">250</div>
-        <div class="amt-chip" onclick="document.getElementById('wd-amount').value=500">500</div>
-        <div class="amt-chip" onclick="document.getElementById('wd-amount').value=1000">1K</div>
-        <div class="amt-chip" onclick="document.getElementById('wd-amount').value=2500">2.5K</div>
-        <div class="amt-chip" onclick="document.getElementById('wd-amount').value=5000">5K</div>
-        <div class="amt-chip" onclick="document.getElementById('wd-amount').value=10000">10K</div>
+        <div class="amt-chip" onclick="setWdAmt(250)">250</div>
+        <div class="amt-chip" onclick="setWdAmt(500)">500</div>
+        <div class="amt-chip" onclick="setWdAmt(1000)">1K</div>
+        <div class="amt-chip" onclick="setWdAmt(2500)">2.5K</div>
+        <div class="amt-chip" onclick="setWdAmt(5000)">5K</div>
+        <div class="amt-chip" onclick="setWdAmt(10000)">10K</div>
       </div>
 
       <form onsubmit="submitWithdraw(event)">
@@ -763,9 +781,13 @@
         </div>
         <div class="form-group">
           <label class="form-label">Withdrawal Amount (৳)</label>
-          <input type="number" id="wd-amount" class="form-input" placeholder="Enter amount (min 250)" min="250" required />
+          <input type="number" id="wd-amount" class="form-input" placeholder="Enter amount (min 250)" min="250" oninput="updateWdCalc()" required />
         </div>
-        <button type="submit" class="btn-main">Submit Withdraw Request</button>
+        <div class="wd-calc-box">
+          <div class="wd-calc-row"><span>Withdraw Charge (10%)</span><span id="wd-fee-lbl">৳0.00</span></div>
+          <div class="wd-calc-row"><span>Net Receivable (পাবেন)</span><span id="wd-net-lbl">৳0.00</span></div>
+        </div>
+        <button type="submit" class="btn-main" id="wd-submit-btn">Submit Withdraw Request</button>
       </form>
 
       <div class="hist-box">
@@ -819,13 +841,16 @@
     const ADMIN_EMAIL = 'mrajuan203@gmail.com';
     const ADMIN_PASS = 'Robiul11554';
     const DAY_MS = 24 * 60 * 60 * 1000;
+    const WD_FEE_RATE = 0.10; // 10% withdrawal charge
+    const WD_START_HOUR = 10; // 10:00 AM BD time
+    const WD_END_HOUR = 22;   // 10:00 PM BD time
     const FB_DB_URL = 'https://ktm-bike-94fcd-default-rtdb.firebaseio.com/ktm_db_v3.json';
     const RAW_ASSETS = 'https://raw.githubusercontent.com/Ktmofficeal/KTM/main/assets/';
     const FALLBACK_IMG = RAW_ASSETS + 'bike-500.jpg';
 
     const KTM_PRODUCTS = [
-      { id: 0, pkg: 'Package 00', name: 'KTM Duke Starter Mini', days: 30, price: 500, daily: 35, img: RAW_ASSETS + 'bike-500.jpg' },
-      { id: 1, pkg: 'Package 01', name: 'KTM Duke 125 Starter', days: 30, price: 600, daily: 60, img: RAW_ASSETS + 'bike-1.jpg' },
+      { id: 0, pkg: 'Package 00', name: 'KTM Duke Starter Mini', days: 30, price: 500, daily: 30, img: RAW_ASSETS + 'bike-500.jpg' },
+      { id: 1, pkg: 'Package 01', name: 'KTM Duke 125 Starter', days: 30, price: 600, daily: 45, img: RAW_ASSETS + 'bike-1.jpg' },
       { id: 2, pkg: 'Package 02', name: 'KTM Duke 200 Edition', days: 45, price: 1200, daily: 125, img: RAW_ASSETS + 'bike-2.jpg' },
       { id: 3, pkg: 'Package 03', name: 'KTM RC 200 Sport', days: 70, price: 3000, daily: 333, img: RAW_ASSETS + 'bike-3.jpg' },
       { id: 4, pkg: 'Package 04', name: 'KTM Duke 250 Pro', days: 80, price: 6000, daily: 651, img: RAW_ASSETS + 'bike-4.jpg' },
@@ -849,6 +874,54 @@
     let wdMethod = 'Nagad';
     let currentAdminTab = 'dep';
     let cloudCache = normalizeDB(JSON.parse(localStorage.getItem('ktm_db_v3') || 'null') || DEFAULT_DB);
+
+    function getBDTimeInfo() {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Dhaka',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(now);
+      const hour = Number(parts.find(p => p.type === 'hour')?.value || 0);
+      const minute = Number(parts.find(p => p.type === 'minute')?.value || 0);
+      const isOpen = hour >= WD_START_HOUR && hour < WD_END_HOUR;
+      return { hour, minute, isOpen, label: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` };
+    }
+
+    function updateWithdrawWindowUI() {
+      const banner = document.getElementById('wd-time-banner');
+      const btn = document.getElementById('wd-submit-btn');
+      if (!banner || !btn) return;
+      const bd = getBDTimeInfo();
+      if (bd.isOpen) {
+        banner.classList.remove('closed');
+        banner.innerHTML = `⏰ উত্তোলন সকাল ১০টা থেকে রাত ১০টা পর্যন্ত করা যাবে। (Charge: 10% • BD Time: ${bd.label})`;
+        btn.disabled = false;
+      } else {
+        banner.classList.add('closed');
+        banner.innerHTML = `⛔ উত্তোলন সকাল ১০টা থেকে রাত ১০টা পর্যন্ত করা যাবে। এখন সময় বন্ধ (BD Time: ${bd.label})।`;
+        btn.disabled = true;
+      }
+    }
+
+    function updateWdCalc() {
+      const amt = Number(document.getElementById('wd-amount')?.value || 0);
+      if (amt <= 0) {
+        document.getElementById('wd-fee-lbl').textContent = '৳0.00';
+        document.getElementById('wd-net-lbl').textContent = '৳0.00';
+        return;
+      }
+      const fee = amt * WD_FEE_RATE;
+      const net = amt - fee;
+      document.getElementById('wd-fee-lbl').textContent = '৳' + fee.toFixed(2);
+      document.getElementById('wd-net-lbl').textContent = '৳' + net.toFixed(2);
+    }
+
+    function setWdAmt(amt) {
+      document.getElementById('wd-amount').value = amt;
+      updateWdCalc();
+    }
 
     function normalizeDB(raw) {
       const r = raw && typeof raw === 'object' ? raw : {};
@@ -942,6 +1015,9 @@
       const urlRef = new URLSearchParams(window.location.search).get('ref');
       if (urlRef) document.getElementById('signup-ref').value = urlRef;
 
+      updateWithdrawWindowUI();
+      updateWdCalc();
+
       let p = 0;
       const t = setInterval(() => {
         p += Math.floor(Math.random() * 18) + 10;
@@ -962,6 +1038,7 @@
 
       renderProducts();
       setInterval(async () => {
+        updateWithdrawWindowUI();
         const isAdmin = document.getElementById('admin-screen').classList.contains('show');
         const phone = getSession();
         if (!isAdmin && !phone) return;
@@ -1094,7 +1171,11 @@
       const myWds = db.withdraws.filter(w => w.userPhone === u.phone);
       document.getElementById('user-wd-history').innerHTML = myWds.length ? myWds.map(w => `
         <div class="hist-item">
-          <div><b>৳${w.amount}</b> (${w.method}: ${w.number})<br><span style="font-size:10px;color:#888;">${w.time}</span></div>
+          <div>
+            <b>৳${w.amount}</b> (${w.method}: ${w.number})<br>
+            <span style="font-size:10px;color:#6b7280;">Fee 10%: ৳${Number(w.fee || 0).toFixed(0)} • Net: ৳${Number(w.netAmount ?? w.amount).toFixed(0)}</span><br>
+            <span style="font-size:10px;color:#888;">${w.time}</span>
+          </div>
           <span class="st-${w.status.toLowerCase()}">${w.status}</span>
         </div>
       `).join('') : `<div style="font-size:12px; color:#6b7280;">No withdraw history yet.</div>`;
@@ -1224,6 +1305,11 @@
 
     async function submitWithdraw(e) {
       e.preventDefault();
+      updateWithdrawWindowUI();
+      if (!getBDTimeInfo().isOpen) {
+        return showToast('উত্তোলন সকাল ১০টা থেকে রাত ১০টা পর্যন্ত করা যাবে।');
+      }
+
       const num = document.getElementById('wd-number').value.trim();
       const amt = Number(document.getElementById('wd-amount').value);
       if (amt < 250) return showToast('Minimum withdraw is ৳250!');
@@ -1233,14 +1319,25 @@
       if (!u) return;
       if (u.balance < amt) return showToast('Insufficient withdrawable balance!');
 
+      const fee = Number((amt * WD_FEE_RATE).toFixed(2));
+      const netAmount = Number((amt - fee).toFixed(2));
       const wdId = Date.now();
       u.balance -= amt;
-      db.withdraws.unshift({ id: wdId, userPhone: u.phone, userName: u.name, method: wdMethod, number: num, amount: amt, status: 'Pending', time: new Date().toLocaleString() });
-      db.transactions.unshift({ id: wdId, userPhone: u.phone, title: `Withdraw (${wdMethod}: ${num})`, amount: `-৳${amt}`, type: 'Withdraw', status: 'Pending', time: new Date().toLocaleString() });
+      db.withdraws.unshift({
+        id: wdId, userPhone: u.phone, userName: u.name,
+        method: wdMethod, number: num, amount: amt, fee, netAmount,
+        status: 'Pending', time: new Date().toLocaleString()
+      });
+      db.transactions.unshift({
+        id: wdId, userPhone: u.phone,
+        title: `Withdraw (${wdMethod}: ${num}) • Fee 10%: ৳${fee} • Net: ৳${netAmount}`,
+        amount: `-৳${amt}`, type: 'Withdraw', status: 'Pending', time: new Date().toLocaleString()
+      });
       saveDB(db);
       renderUserData();
       e.target.reset();
-      showToast('Withdraw request sent to Admin!');
+      updateWdCalc();
+      showToast(`Withdraw sent! Charge ৳${fee}, Net ৳${netAmount}`);
     }
 
     async function handleRedeemGift(e) {
@@ -1315,21 +1412,29 @@
           listEl.innerHTML = `<div class="req-card" style="text-align:center;">No requests yet.</div>`;
           return;
         }
-        listEl.innerHTML = items.map(it => `
-          <div class="req-card ${it.status.toLowerCase()}">
-            <div style="display:flex; justify-content:space-between; font-weight:800;">
-              <span>${it.userName} (${it.userPhone})</span>
-              <span>৳${it.amount}</span>
+        listEl.innerHTML = items.map(it => {
+          const fee = Number(it.fee ?? (it.amount * WD_FEE_RATE));
+          const net = Number(it.netAmount ?? (it.amount - fee));
+          const wdMeta = currentAdminTab === 'wd'
+            ? `<div style="font-size:12px; color:#b45309; font-weight:700; margin-top:2px;">Req: ৳${it.amount} | Fee (10%): ৳${fee.toFixed(0)} | Send Net: ৳${net.toFixed(0)}</div>`
+            : '';
+          return `
+            <div class="req-card ${it.status.toLowerCase()}">
+              <div style="display:flex; justify-content:space-between; font-weight:800;">
+                <span>${it.userName} (${it.userPhone})</span>
+                <span>৳${it.amount}</span>
+              </div>
+              <div style="font-size:12px; color:#555; margin-top:4px;">Method: ${it.method} | ${currentAdminTab === 'dep' ? 'TrxID: ' + it.trx : 'Number: ' + it.number}</div>
+              ${wdMeta}
+              <div style="font-size:11px; color:#888;">Status: <b>${it.status}</b> • ${it.time}</div>
+              ${it.status === 'Pending' ? `
+                <div class="req-actions">
+                  <button class="btn-approve" onclick="processReq('${currentAdminTab}', ${it.id}, 'Approved')">Approve</button>
+                  <button class="btn-reject" onclick="processReq('${currentAdminTab}', ${it.id}, 'Rejected')">Reject</button>
+                </div>` : ''}
             </div>
-            <div style="font-size:12px; color:#555; margin-top:4px;">Method: ${it.method} | ${currentAdminTab === 'dep' ? 'TrxID: ' + it.trx : 'Number: ' + it.number}</div>
-            <div style="font-size:11px; color:#888;">Status: <b>${it.status}</b> • ${it.time}</div>
-            ${it.status === 'Pending' ? `
-              <div class="req-actions">
-                <button class="btn-approve" onclick="processReq('${currentAdminTab}', ${it.id}, 'Approved')">Approve</button>
-                <button class="btn-reject" onclick="processReq('${currentAdminTab}', ${it.id}, 'Rejected')">Reject</button>
-              </div>` : ''}
-          </div>
-        `).join('');
+          `;
+        }).join('');
       } else if (currentAdminTab === 'users') {
         if (!db.users.length) {
           listEl.innerHTML = `<div class="req-card" style="text-align:center;">No members registered yet.</div>`;
@@ -1458,6 +1563,7 @@
       document.getElementById('tab-' + tab).classList.add('active');
       const nav = document.getElementById('nav-' + tab);
       if (nav) nav.classList.add('active');
+      if (tab === 'withdraw') updateWithdrawWindowUI();
       await syncFromFirebase();
       process24hProductIncome();
       renderUserData();
@@ -1479,7 +1585,7 @@
     function showToast(m) {
       const t = document.getElementById('toast');
       t.textContent = m; t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 2200);
+      setTimeout(() => t.classList.remove('show'), 2600);
     }
   </script>
 </body>
