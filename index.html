@@ -748,7 +748,7 @@
       </div>
 
       <div class="amt-grid">
-        <div class="amt-chip" onclick="document.getElementById('wd-amount').value=160">160</div>
+        <div class="amt-chip" onclick="document.getElementById('wd-amount').value=250">250</div>
         <div class="amt-chip" onclick="document.getElementById('wd-amount').value=500">500</div>
         <div class="amt-chip" onclick="document.getElementById('wd-amount').value=1000">1K</div>
         <div class="amt-chip" onclick="document.getElementById('wd-amount').value=2500">2.5K</div>
@@ -763,7 +763,7 @@
         </div>
         <div class="form-group">
           <label class="form-label">Withdrawal Amount (৳)</label>
-          <input type="number" id="wd-amount" class="form-input" placeholder="Enter amount" min="160" required />
+          <input type="number" id="wd-amount" class="form-input" placeholder="Enter amount (min 250)" min="250" required />
         </div>
         <button type="submit" class="btn-main">Submit Withdraw Request</button>
       </form>
@@ -1224,6 +1224,7 @@
       e.preventDefault();
       const num = document.getElementById('wd-number').value.trim();
       const amt = Number(document.getElementById('wd-amount').value);
+      if (amt < 250) return showToast('Minimum withdraw is ৳250!');
       await syncFromFirebase();
       const db = getDB();
       const u = db.users.find(x => x.phone === getSession());
