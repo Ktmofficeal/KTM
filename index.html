@@ -1045,6 +1045,8 @@
         if (!isAdmin && !phone) return;
         await syncFromFirebase();
         if (isAdmin) {
+          const activeId = document.activeElement?.id;
+          if (activeId === 'adm-gc-code' || activeId === 'adm-gc-amt') return;
           renderAdmin();
         } else if (phone) {
           process24hProductIncome();
@@ -1465,10 +1467,10 @@
         listEl.innerHTML = `
           <div class="req-card">
             <div style="font-weight:800; margin-bottom:8px;">Create Gift Code (Max 20 Users / Day)</div>
-            <div style="display:flex; gap:8px;">
-              <input type="text" id="adm-gc-code" class="form-input" placeholder="Code (e.g. KTM100)" style="text-transform:uppercase;" />
-              <input type="number" id="adm-gc-amt" class="form-input" placeholder="Amount ৳" style="max-width:120px;" />
-              <button class="btn-approve" style="flex:0 0 80px;" onclick="adminCreateGift()">Add</button>
+            <div style="display:grid; grid-template-columns: 1fr 92px 68px; gap:6px; align-items:center;">
+              <input type="text" id="adm-gc-code" class="form-input" placeholder="CODE" style="text-transform:uppercase; padding:10px;" />
+              <input type="number" id="adm-gc-amt" class="form-input" placeholder="৳ Amt" min="1" style="padding:10px;" />
+              <button type="button" class="btn-approve" style="padding:10px 6px;" onclick="adminCreateGift()">Add</button>
             </div>
           </div>
           ${codesHtml}
