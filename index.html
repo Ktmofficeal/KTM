@@ -40,7 +40,7 @@
       min-height: 100vh;
       background: var(--bg-cream);
       position: relative;
-      padding-bottom: 88px;
+      padding-bottom: 132px;
       box-shadow: 0 0 40px rgba(0, 0, 0, 0.12);
       overflow-x: hidden;
       display: none;
@@ -334,7 +334,7 @@
     }
     .wd-calc-box {
       background: #fff; border: 1px solid var(--border-soft); border-radius: 14px;
-      padding: 11px 13px; margin-bottom: 12px; font-size: 12px;
+      padding: 11px 13px; margin-bottom: 56px; font-size: 12px;
     }
     .wd-calc-row { display: flex; justify-content: space-between; margin-bottom: 5px; color: #374151; }
     .wd-calc-row:last-child { margin-bottom: 0; font-weight: 900; color: var(--brand-red); border-top: 1px dashed #e5e7eb; padding-top: 6px; }
@@ -547,7 +547,7 @@
       <div class="hero-card">
         <div class="hero-lbl">KTM Main Wallet Balance</div>
         <div class="hero-amt" id="home-bal">৳200.00</div>
-        <div class="hero-sub" id="home-sub">Cash Balance: ৳0 • Promo: ৳200</div>
+        <div class="hero-sub" id="home-sub">Cash Balance: ৳0 • Promo: ৳200 (Locked)</div>
         <div class="hero-stats">
           <div><div class="hs-l">Deposits</div><div class="hs-v" id="home-dep">৳0</div></div>
           <div><div class="hs-l">Withdrawals</div><div class="hs-v" id="home-wd">৳0</div></div>
@@ -659,7 +659,7 @@
       <div class="wd-banner" onclick="switchTab('withdraw')">
         <div>
           <div style="font-size:14px; font-weight:800;">🛡️ Withdrawable</div>
-          <div style="font-size:11px; color:#6b7280;">Ref Code: <b id="prof-ref-code">KTM1000</b></div>
+          <div style="font-size:11px; color:#6b7280;" id="prof-promo-note">Promo ৳200 unlocks after 1st deposit • Ref: <b id="prof-ref-code">KTM1000</b></div>
         </div>
         <div style="background:var(--brand-red); color:#fff; padding:5px 12px; border-radius:999px; font-size:12px; font-weight:800;" id="prof-wd-bal">৳0.00 ›</div>
       </div>
@@ -704,7 +704,7 @@
       <div class="teal-card">
         <div style="font-size:12px; opacity:0.9;">Cash Balance</div>
         <div style="font-size:28px; font-weight:900; margin:4px 0;" id="dep-cash-bal">৳0.00</div>
-        <div style="font-size:11px; opacity:0.85;">Locked Bonus (Unlocks on 1st Deposit): ৳200</div>
+        <div style="font-size:11px; opacity:0.85;" id="dep-promo-status">Locked Bonus (Unlocks on 1st Deposit): ৳200</div>
       </div>
 
       <div class="m-card active nagad" style="margin-bottom:12px;">নগদ (Nagad) Official Send Money</div>
@@ -754,6 +754,7 @@
       <div class="teal-card">
         <div style="font-size:12px; opacity:0.9;">Withdrawable Cash Balance</div>
         <div style="font-size:28px; font-weight:900; margin:4px 0;" id="wd-cash-bal">৳0.00</div>
+        <div style="font-size:11px; opacity:0.85;" id="wd-promo-note">ডিপোজিট অ্যাপ্রুভ হলে প্রোমো বোনাস উত্তোলনযোগ্য হবে।</div>
       </div>
 
       <div class="wd-rule-box" id="wd-time-banner">
@@ -874,6 +875,7 @@
     let currentLang = 'en';
     let wdMethod = 'Nagad';
     let currentAdminTab = 'dep';
+    let isSaving = false;
     let cloudCache = normalizeDB(JSON.parse(localStorage.getItem('ktm_db_v3') || 'null') || DEFAULT_DB);
 
     function getBDTimeInfo() {
@@ -941,17 +943,26 @@
 
     function getDB() { return cloudCache; }
 
-    function saveDB(db) {
+    async function saveDB(db) {
       cloudCache = normalizeDB(db);
       localStorage.setItem('ktm_db_v3', JSON.stringify(cloudCache));
-      fetch(FB_DB_URL, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(cloudCache)
-      }).catch(() => showToast('Cloud sync failed! Check Firebase Rules.'));
+      isSaving = true;
+      try {
+        const res = await fetch(FB_DB_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cloudCache)
+        });
+        if (!res.ok) showToast('Cloud sync failed! Check Firebase Rules.');
+      } catch (_) {
+        showToast('Network error while syncing!');
+      } finally {
+        isSaving = false;
+      }
     }
 
     async function syncFromFirebase() {
+      if (isSaving) return;
       try {
         const res = await fetch(FB_DB_URL + '?t=' + Date.now());
         if (!res.ok) return;
@@ -960,7 +971,7 @@
           cloudCache = normalizeDB(data);
           localStorage.setItem('ktm_db_v3', JSON.stringify(cloudCache));
         } else if (data === null) {
-          saveDB(DEFAULT_DB);
+          await saveDB(DEFAULT_DB);
         }
       } catch (_) {}
     }
@@ -1040,6 +1051,7 @@
       renderProducts();
       setInterval(async () => {
         updateWithdrawWindowUI();
+        if (isSaving) return;
         const isAdmin = document.getElementById('admin-screen').classList.contains('show');
         const phone = getSession();
         if (!isAdmin && !phone) return;
@@ -1078,8 +1090,9 @@
       const refCode = 'KTM' + Math.floor(1000 + Math.random() * 9000);
       const newUser = {
         uid, name, phone, pass, refCode, refBy,
-        balance: 0, promo: SIGNUP_BONUS, deposits: 0, withdraws: 0,
-        plans: 0, refCount: 0, refComm: 0, lastLogin: new Date().toLocaleString()
+        balance: 0, promo: SIGNUP_BONUS, promoUnlocked: false,
+        deposits: 0, withdraws: 0, plans: 0, refCount: 0, refComm: 0,
+        lastLogin: new Date().toLocaleString()
       };
 
       if (refBy) {
@@ -1088,11 +1101,11 @@
       }
 
       db.users.push(newUser);
-      addTx(db, phone, 'Registration Promo Bonus', `+৳${SIGNUP_BONUS}`, 'Bonus', 'Approved');
-      saveDB(db);
+      addTx(db, phone, 'Registration Promo Bonus (Locked)', `+৳${SIGNUP_BONUS}`, 'Bonus', 'Approved');
+      await saveDB(db);
       localStorage.setItem('ktm_session_v3', JSON.stringify(phone));
       enterApp();
-      showToast(`Account created! ৳${SIGNUP_BONUS} bonus added.`);
+      showToast(`Account created! ৳${SIGNUP_BONUS} promo bonus added.`);
     }
 
     async function handleLogin(e) {
@@ -1114,7 +1127,7 @@
       if (!u) return showToast('Invalid phone/UID or password!');
 
       u.lastLogin = new Date().toLocaleString();
-      saveDB(db);
+      await saveDB(db);
       localStorage.setItem('ktm_session_v3', JSON.stringify(u.phone));
       enterApp();
     }
@@ -1142,8 +1155,11 @@
       const u = db.users.find(x => x.phone === phone);
       if (!u) return;
 
-      document.getElementById('home-bal').textContent = '৳' + (u.balance + u.promo).toFixed(2);
-      document.getElementById('home-sub').textContent = `Cash Balance: ৳${u.balance} • Promo: ৳${u.promo}`;
+      const promoAmt = Number(u.promo || 0);
+      const promoState = u.promoUnlocked ? 'Unlocked' : 'Locked';
+
+      document.getElementById('home-bal').textContent = '৳' + (u.balance + promoAmt).toFixed(2);
+      document.getElementById('home-sub').textContent = `Cash Balance: ৳${u.balance} • Promo: ৳${promoAmt} (${promoState})`;
       document.getElementById('home-dep').textContent = '৳' + u.deposits;
       document.getElementById('home-wd').textContent = '৳' + u.withdraws;
       document.getElementById('home-plans').textContent = u.plans;
@@ -1151,11 +1167,22 @@
       document.getElementById('prof-username').textContent = u.name.toUpperCase();
       document.getElementById('prof-uid').textContent = u.uid;
       document.getElementById('prof-last-login').textContent = 'Last login: ' + u.lastLogin;
-      document.getElementById('prof-bal').textContent = '৳' + (u.balance + u.promo).toFixed(2);
+      document.getElementById('prof-bal').textContent = '৳' + (u.balance + promoAmt).toFixed(2);
       document.getElementById('prof-wd-bal').textContent = '৳' + u.balance.toFixed(2) + ' ›';
       document.getElementById('prof-ref-code').textContent = u.refCode;
+      document.getElementById('prof-promo-note').innerHTML = u.promoUnlocked
+        ? `Promo bonus unlocked • Ref: <b>${u.refCode}</b>`
+        : `Promo ৳${promoAmt} unlocks after 1st deposit • Ref: <b>${u.refCode}</b>`;
+
       document.getElementById('dep-cash-bal').textContent = '৳' + u.balance.toFixed(2);
+      document.getElementById('dep-promo-status').textContent = u.promoUnlocked
+        ? 'Promo Bonus Status: Unlocked & added to Cash Balance'
+        : `Locked Bonus (Unlocks on 1st Deposit): ৳${promoAmt}`;
+
       document.getElementById('wd-cash-bal').textContent = '৳' + u.balance.toFixed(2);
+      document.getElementById('wd-promo-note').textContent = u.promoUnlocked
+        ? 'প্রোমো বোনাস আনলক হয়েছে এবং ব্যালেন্সে যুক্ত আছে।'
+        : `ডিপোজিট অ্যাপ্রুভ হলে ৳${promoAmt} প্রোমো বোনাস উত্তোলনযোগ্য হবে।`;
 
       document.getElementById('ref-count').textContent = u.refCount;
       document.getElementById('ref-friends').textContent = u.refCount;
@@ -1240,7 +1267,7 @@
         claimedDays: 0, lastCycleAt: now
       });
       addTx(db, u.phone, `Bought ${prod.name}`, `-৳${prod.price}`, 'Package', 'Approved');
-      saveDB(db);
+      await saveDB(db);
       renderUserData();
       renderMyProductsTimers();
       showToast(`${prod.name} added to My Products! 24h timer started.`);
@@ -1294,7 +1321,7 @@
       const depId = Date.now();
       db.deposits.unshift({ id: depId, userPhone: u.phone, userName: u.name, method: 'Nagad', amount: amt, trx, status: 'Pending', time: new Date().toLocaleString() });
       db.transactions.unshift({ id: depId, userPhone: u.phone, title: `Deposit (${trx})`, amount: `+৳${amt}`, type: 'Deposit', status: 'Pending', time: new Date().toLocaleString() });
-      saveDB(db);
+      await saveDB(db);
       renderUserData();
       e.target.reset();
       showToast('Deposit request sent to Admin!');
@@ -1321,7 +1348,7 @@
       const db = getDB();
       const u = db.users.find(x => x.phone === getSession());
       if (!u) return;
-      if (u.balance < amt) return showToast('Insufficient withdrawable balance!');
+      if (u.balance < amt) return showToast('Insufficient withdrawable balance! Deposit to unlock promo bonus.');
 
       const fee = Number((amt * WD_FEE_RATE).toFixed(2));
       const netAmount = Number((amt - fee).toFixed(2));
@@ -1337,7 +1364,7 @@
         title: `Withdraw (${wdMethod}: ${num}) • Fee 10%: ৳${fee} • Net: ৳${netAmount}`,
         amount: `-৳${amt}`, type: 'Withdraw', status: 'Pending', time: new Date().toLocaleString()
       });
-      saveDB(db);
+      await saveDB(db);
       renderUserData();
       e.target.reset();
       updateWdCalc();
@@ -1367,7 +1394,7 @@
       db.giftHistory.unshift({ userPhone: u.phone, code: gc.code, amount: gc.amount, time: new Date().toLocaleString() });
       addTx(db, u.phone, `Gift Code: ${gc.code}`, `+৳${gc.amount}`, 'Gift Bonus', 'Approved');
 
-      saveDB(db);
+      await saveDB(db);
       renderUserData();
       document.getElementById('gift-code-inp').value = '';
       showToast(`৳${gc.amount} added to your balance!`);
@@ -1390,7 +1417,7 @@
       if (u.pass !== oldP) return showToast('Previous password is incorrect!');
 
       u.pass = newP;
-      saveDB(db);
+      await saveDB(db);
       e.target.reset();
       closePassModal();
       showToast('Password changed successfully!');
@@ -1451,7 +1478,7 @@
               <button class="btn-edit-sm" onclick="adminEditUser(${idx})">Edit Phone / Pass</button>
             </div>
             <div style="font-size:12px; color:#374151; margin-top:6px;">Phone: <b>${u.phone}</b> | Password: <b>${u.pass}</b></div>
-            <div style="font-size:11px; color:#6b7280; margin-top:2px;">Balance: ৳${u.balance} | Ref Code: ${u.refCode} | Refs: ${u.refCount}</div>
+            <div style="font-size:11px; color:#6b7280; margin-top:2px;">Cash: ৳${u.balance} | Promo: ৳${u.promo || 0} (${u.promoUnlocked ? 'Unlocked' : 'Locked'}) | Refs: ${u.refCount}</div>
           </div>
         `).join('');
       } else if (currentAdminTab === 'gift') {
@@ -1497,7 +1524,7 @@
       db.transactions.forEach(t => { if (t.userPhone === oldPhone) t.userPhone = u.phone; });
       db.purchasedProducts.forEach(p => { if (p.userPhone === oldPhone) p.userPhone = u.phone; });
 
-      saveDB(db);
+      await saveDB(db);
       renderAdmin();
       showToast('User phone & password updated!');
     }
@@ -1512,7 +1539,7 @@
       if (db.giftCodes.find(x => x.code === code)) return showToast('Code already exists!');
 
       db.giftCodes.unshift({ code, amount, claims: {} });
-      saveDB(db);
+      await saveDB(db);
       renderAdmin();
       showToast('Gift code created!');
     }
@@ -1532,6 +1559,15 @@
       if (type === 'dep' && action === 'Approved' && u) {
         u.balance += item.amount;
         u.deposits += item.amount;
+
+        if (!u.promoUnlocked && Number(u.promo || 0) > 0) {
+          const unlockedAmt = Number(u.promo);
+          u.balance += unlockedAmt;
+          u.promo = 0;
+          u.promoUnlocked = true;
+          addTx(db, u.phone, 'Promo Bonus Unlocked', `+৳${unlockedAmt}`, 'Bonus', 'Approved');
+        }
+
         const l1 = u.refBy ? db.users.find(x => x.refCode === u.refBy) : null;
         if (l1) {
           const c1 = Math.round(item.amount * 0.25);
@@ -1556,7 +1592,7 @@
         if (action === 'Rejected') u.balance += item.amount;
       }
 
-      saveDB(db);
+      await saveDB(db);
       renderAdmin();
       showToast(`${type.toUpperCase()} ${action}`);
     }
