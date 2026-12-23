@@ -1473,9 +1473,12 @@
         }
         listEl.innerHTML = db.users.map((u, idx) => `
           <div class="req-card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
               <b>${u.name} (${u.uid})</b>
-              <button class="btn-edit-sm" onclick="adminEditUser(${idx})">Edit Phone / Pass</button>
+              <div style="display:flex; gap:6px;">
+                <button class="btn-edit-sm" onclick="adminEditUser(${idx})">Edit Phone / Pass</button>
+                <button class="btn-edit-sm" style="background:#059669;" onclick="adminEditBalance(${idx})">Edit Balance</button>
+              </div>
             </div>
             <div style="font-size:12px; color:#374151; margin-top:6px;">Phone: <b>${u.phone}</b> | Password: <b>${u.pass}</b></div>
             <div style="font-size:11px; color:#6b7280; margin-top:2px;">Cash: ৳${u.balance} | Promo: ৳${u.promo || 0} (${u.promoUnlocked ? 'Unlocked' : 'Locked'}) | Refs: ${u.refCount}</div>
@@ -1527,6 +1530,52 @@
       await saveDB(db);
       renderAdmin();
       showToast('User phone & password updated!');
+    }
+
+    async function adminEditBalance(idx) {
+      await syncFromFirebase();
+      const db = getDB();
+      const u = db.users[idx];
+      if (!u) return;
+
+      const currentCash = Number(u.balance || 0);
+      const currentPromo = Number(u.promo || 0);
+
+      const cashInput = prompt(`Enter new Cash Balance for ${u.name} (${u.phone}):`, String(currentCash));
+      if (cashInput === null) return;
+      const newCash = Number(cashInput);
+      if (Number.isNaN(newCash) || newCash < 0) return showToast('Invalid Cash Balance!');
+
+      const promoInput = prompt(`Enter new Promo Balance for ${u.name} (${u.phone}):`, String(currentPromo));
+      if (promoInput === null) return;
+      const newPromo = Number(promoInput);
+      if (Number.isNaN(newPromo) || newPromo < 0) return showToast('Invalid Promo Balance!');
+
+      const diffCash = Number((newCash - currentCash).toFixed(2));
+      const diffPromo = Number((newPromo - currentPromo).toFixed(2));
+
+      u.balance = newCash;
+      u.promo = newPromo;
+      if (newPromo === 0 && diffPromo < 0) {
+        u.promoUnlocked = true;
+      }
+
+      const totalDiff = Number((diffCash + diffPromo).toFixed(2));
+      if (totalDiff !== 0) {
+        const sign = totalDiff > 0 ? '+' : '-';
+        addTx(
+          db,
+          u.phone,
+          `Admin Balance Adjustment (Cash ${diffCash >= 0 ? '+' : ''}${diffCash}, Promo ${diffPromo >= 0 ? '+' : ''}${diffPromo})`,
+          `${sign}৳${Math.abs(totalDiff)}`,
+          'Admin Edit',
+          'Approved'
+        );
+      }
+
+      await saveDB(db);
+      renderAdmin();
+      showToast('User balance updated & synced!');
     }
 
     async function adminCreateGift() {
